@@ -46,8 +46,8 @@ class Studio(BaseHTTPRequestHandler):
         if self.headers.get('Host')!=origin[7:] or self.path!='/':return self.reply(404,'Missing')
         html=page
         if repo:
-            html=html.replace('id=publish hidden','id=publish').replace('PUSH_TOKEN',token)
-            html=html.replace('/*INITIAL_PROJECT*/','S='+json.dumps(json.loads((repo/files[0]).read_text())['S']).replace('<',r'\u003c')+';')
+            config={'project':json.loads((repo/files[0]).read_text()),'token':token}
+            html=html.replace('/*STUDIO*/null',json.dumps(config).replace('<',r'\u003c'),1)
         self.reply(200,html,'text/html')
     def do_POST(self):
         if not repo or self.path!='/publish' or self.headers.get('Origin')!=origin or self.headers.get('X-Studio')!=token:
@@ -62,7 +62,7 @@ class Studio(BaseHTTPRequestHandler):
             self.reply(500,'Publish failed. Check terminal and git status before retrying. Use Round for all letters.')
 if __name__=='__main__':
     if repo:
-        assert git('remote','get-url','origin') in [base+suffix for base in ('https://github.com/Tanujp106/tanuj-hand','git@github.com:Tanujp106/tanuj-hand') for suffix in ('','.git')]
+        assert git('remote','get-url','origin') in [base+name+suffix for base in ('https://github.com/Tanujp106/','git@github.com:Tanujp106/') for name in ('tanmark','tanuj-hand') for suffix in ('','.git')]
     server=HTTPServer(('127.0.0.1',8765),Studio)
     print(origin)
     webbrowser.open(origin)
