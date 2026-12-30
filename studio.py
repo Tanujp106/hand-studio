@@ -1,69 +1,160 @@
-"""Optional loopback editor with explicit Git push."""
-from http.server import HTTPServer, BaseHTTPRequestHandler
+"""Loopback Hand Studio. A trusted Tanmark checkout supplies the Round builder."""
+import argparse
+import ctypes.util
+import io
+import json
+import os
+import secrets
+import subprocess
+import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import json, subprocess, sys, secrets, webbrowser
 
-page = Path(__file__).with_name('index.html').read_text()
-token = secrets.token_urlsafe()
-origin = 'http://127.0.0.1:8765'
-repo = Path(sys.argv[1]).resolve() if len(sys.argv)>1 else None
-files = ['Tanuj-Hand.json','Tanuj-Hand.ttf','Tanuj-Hand.woff2']
+ROOT = Path(__file__).resolve().parent
+ORIGIN = 'http://127.0.0.1:8765'
+PROJECT = 'Tanuj-Hand.json'
+FONTS = {'/ttf': 'Tanuj-Hand.ttf', '/woff2': 'Tanuj-Hand.woff2'}
+ASSETS = {'/': 'index.html', '/glyphs.js': 'glyphs.js', '/studio.css': 'studio.css',
+          '/editor.js': 'editor.js', '/imports.js': 'imports.js', '/model.js': 'model.js'}
+TOKEN = secrets.token_urlsafe()
 
-def git(*args):
-    return subprocess.check_output(['git',*args],cwd=repo,text=True).strip()
 
-def publish(body):
-    obj=json.loads(body)
-    if obj['studio']!=1 or not isinstance(obj['S'],dict): raise ValueError('Invalid project')
-    if git('branch','--show-current')!='main' or git('status','--porcelain','--untracked-files=no'):
-        raise ValueError('Start with a clean main branch. Commit or stash local edits first.')
-    git('fetch','origin','main')
-    if git('rev-parse','HEAD')!=git('rev-parse','FETCH_HEAD'):
-        raise ValueError('Local and remote main differ. Sync in Git first.')
+def allowed_remote(url):
+    return url in {base + name + suffix
+                   for base in ('https://github.com/Tanujp106/', 'git@github.com:Tanujp106/')
+                   for name in ('tanmark', 'tanuj-hand') for suffix in ('', '.git')}
+
+
+def git(repo, *args):
+    return subprocess.check_output(['git', *args], cwd=repo, text=True).strip()
+
+
+def check_remote(repo):
+    for flag in ([], ['--push']):
+        urls = git(repo, 'remote', 'get-url', *flag, '--all', 'origin').splitlines()
+        if len(urls) != 1 or not allowed_remote(urls[0]):
+            raise ValueError('Expected a single Tanujp106/tanmark origin.')
+
+
+def build(repo, body):
+    project = json.loads(body)
+    if project.get('studio') != 1 or not isinstance(project.get('S'), dict):
+        raise ValueError('Invalid project.')
+    state = project['S']
+    data = (repo / 'glyphs.json').read_bytes()
+    for char in json.loads(data):
+        if state['letters'].get(char, {}).get('pen', state['global']['pen']) != 'Round':
+            raise ValueError('Choose Round for every character before building.')
     with TemporaryDirectory() as folder:
-        tmp=Path(folder)
-        for name in ['build.py','glyphs.json']:
-            (tmp/name).write_bytes((repo/name).read_bytes())
-        (tmp/files[0]).write_bytes(body)
-        subprocess.run([sys.executable,str(tmp/'build.py')],check=True,timeout=60)
-        for name in files:
-            (repo/name).write_bytes((tmp/name).read_bytes())
-    git('add','--',*files)
-    git('commit','-m','Update handwriting from Hand Studio','--',*files)
-    git('push','origin','HEAD:main')
-    return 'Published '+git('rev-parse','--short','HEAD')
+        tmp = Path(folder)
+        (tmp / 'build.py').write_bytes((repo / 'build.py').read_bytes())
+        (tmp / 'glyphs.json').write_bytes(data)
+        (tmp / PROJECT).write_bytes(body)
+        env = os.environ.copy()
+        if sys.platform == 'darwin' and not ctypes.util.find_library('geos_c'):
+            # Make the wheel's versioned GEOS discoverable by the unchanged builder.
+            import shapely
+            libs = Path(shapely.__file__).parent / '.dylibs'
+            (tmp / 'libgeos_c.dylib').symlink_to(next(libs.glob('libgeos_c.*.dylib')))
+            env['DYLD_FALLBACK_LIBRARY_PATH'] = folder
+        subprocess.run([sys.executable, 'build.py'], cwd=tmp, env=env, check=True, timeout=60)
+        return {name: (tmp / name).read_bytes() for name in FONTS.values()}
+
+
+def publish(repo, body):
+    check_remote(repo)
+    if git(repo, 'branch', '--show-current') != 'main' or git(repo, 'status', '--porcelain'):
+        raise ValueError('Start with a clean main branch.')
+    git(repo, 'fetch', 'origin', 'main')
+    if git(repo, 'rev-parse', 'HEAD') != git(repo, 'rev-parse', 'FETCH_HEAD'):
+        raise ValueError('Local and remote main differ. Sync in Git first.')
+    files = {PROJECT: body, **build(repo, body)}
+    for name, content in files.items():
+        (repo / name).write_bytes(content)
+    git(repo, 'add', '--', *files)
+    git(repo, 'commit', '-m', 'Update handwriting from Hand Studio', '--', *files)
+    git(repo, 'push', 'origin', 'HEAD:main')
+    return 'Published ' + git(repo, 'rev-parse', '--short', 'HEAD')
+
+
+def pdf_reference(body):
+    import pypdfium2 as pdf
+    try:
+        with pdf.PdfDocument(body) as doc:
+            page = doc[0]
+            scale = 1600 / max(page.get_size())
+            bitmap = page.render(scale=scale)
+            out = io.BytesIO()
+            bitmap.to_pil().save(out, format='PNG')
+            return out.getvalue()
+    except Exception as exc:
+        raise ValueError('Cannot render page one. Try an unlocked PDF or a PNG.') from exc
+
 
 class Studio(BaseHTTPRequestHandler):
-    def reply(self,status,msg,mime='text/plain'):
+    def reply(self, status, data, mime='text/plain'):
+        if isinstance(data, str):
+            data = data.encode()
+            mime += '; charset=utf-8'
         self.send_response(status)
-        self.send_header('Content-Type',mime+'; charset=utf-8')
-        self.send_header('Cache-Control','no-store')
-        self.send_header('X-Frame-Options','DENY')
+        self.send_header('Content-Type', mime)
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Frame-Options', 'DENY')
         self.end_headers()
-        self.wfile.write(msg.encode())
+        self.wfile.write(data)
+
     def do_GET(self):
-        if self.headers.get('Host')!=origin[7:] or self.path!='/':return self.reply(404,'Missing')
-        html=page
-        if repo:
-            html=html.replace('id=publish hidden','id=publish').replace('PUSH_TOKEN',token)
-            html=html.replace('/*INITIAL_PROJECT*/','S='+json.dumps(json.loads((repo/files[0]).read_text())['S']).replace('<',r'\u003c')+';')
-        self.reply(200,html,'text/html')
+        if self.headers.get('Host') != ORIGIN[7:] or self.path not in ASSETS:
+            return self.reply(404, 'Missing')
+        file = ROOT / ASSETS[self.path]
+        text = file.read_text()
+        if self.path == '/':
+            config = dict(token=TOKEN, publish=self.server.publish)
+            if self.server.repo:
+                config['initial'] = json.loads((self.server.repo / PROJECT).read_bytes())
+            text = text.replace('/*CONFIG*/', 'window.studio=' + json.dumps(config).replace('<', r'\u003c'))
+        elif self.path == '/glyphs.js' and self.server.repo:
+            data = json.loads((self.server.repo / 'glyphs.json').read_bytes())
+            text = 'const D=' + json.dumps(data, separators=(',', ':'))
+        mime = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript'}
+        self.reply(200, text, mime[file.suffix])
+
     def do_POST(self):
-        if not repo or self.path!='/publish' or self.headers.get('Origin')!=origin or self.headers.get('X-Studio')!=token:
-            return self.reply(403,'Denied')
+        if (self.headers.get('Host') != ORIGIN[7:] or self.headers.get('Origin') != ORIGIN
+                or self.headers.get('X-Studio') != TOKEN):
+            return self.reply(403, 'Denied')
         try:
-            size=int(self.headers['Content-Length'])
-            if not 0<size<2000000:raise ValueError('Invalid project size')
-            self.reply(200,publish(self.rfile.read(size)))
-        except ValueError as e:self.reply(400,str(e))
-        except Exception as e:
-            print(e)
-            self.reply(500,'Publish failed. Check terminal and git status before retrying. Use Round for all letters.')
-if __name__=='__main__':
-    if repo:
-        assert git('remote','get-url','origin') in [base+suffix for base in ('https://github.com/Tanujp106/tanuj-hand','git@github.com:Tanujp106/tanuj-hand') for suffix in ('','.git')]
-    server=HTTPServer(('127.0.0.1',8765),Studio)
-    print(origin)
-    webbrowser.open(origin)
+            size = int(self.headers.get('Content-Length', 0))
+            if not 0 < size <= (10_000_000 if self.path == '/pdf' else 2_000_000):
+                raise ValueError('File too large or empty.')
+            body = self.rfile.read(size)
+            if self.path == '/pdf':
+                return self.reply(200, pdf_reference(body), 'image/png')
+            if self.server.repo and self.path in FONTS:
+                files = build(self.server.repo, body)
+                return self.reply(200, files[FONTS[self.path]], 'font' + self.path)
+            if self.server.publish and self.path == '/publish':
+                return self.reply(200, publish(self.server.repo, body))
+            self.reply(403, 'Unavailable in this session.')
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            self.reply(400, str(exc) if isinstance(exc, ValueError) else 'Invalid input.')
+        except Exception as exc:
+            print(exc)
+            self.reply(500, 'Check the terminal and installed dependencies. For publishing, check git status.')
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path, nargs='?', help='Trusted local Tanmark checkout')
+    parser.add_argument('--publish', action='store_true', help='Enable public Git publishing')
+    args = parser.parse_args()
+    if args.publish:
+        if not args.source:
+            parser.error('--publish requires a Tanmark checkout')
+        check_remote(args.source)
+    server = HTTPServer(('127.0.0.1', 8765), Studio)
+    server.repo = args.source.resolve() if args.source else None
+    server.publish = args.publish
+    print(ORIGIN, flush=True)
     server.serve_forever()
