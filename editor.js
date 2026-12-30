@@ -6,7 +6,7 @@ const storage = window.studio?.initial ? 'handStudio.tanmark.2' : 'handStudio.lo
 let project = structuredClone(initial)
 let ch='a', local=false, scan=false, guides=false, mode='', drag, reference, projectFile
 let stroke=0, point=0, zoom=1
-const smallScreen=matchMedia("(max-width: 800px)")
+const smallScreen=matchMedia('(max-width: 800px)')
 smallScreen.onchange=showProof
 const past=[], future=[]
 const styleFor = c => ({...project.S.global,...project.S.letters[c]})
@@ -68,10 +68,10 @@ function changeGlyph(c) {
 }
 
 function showProof() {
-  const {body,box,missing}=specimen(project,D,scan,guides,smallScreen.matches?5200:11000)
+  const {body,box,missing}=specimen(project,D,scan,guides,smallScreen.matches?6200:11000)
   $('proof').innerHTML=svg(body,box)
   $('warning').textContent=missing.length ? 'Skipped in proof and SVG · '+missing.join(' ') : ''
-  $('proofSVG').disabled=!project.text.trim() || !Array.from(project.text.toLowerCase()).some(c=>keys.includes(c))
+  $('proofSVG').disabled=!body.includes('<g ')
 }
 function showGrid() {
   const group=$('group').selectedIndex
@@ -114,10 +114,20 @@ function showCanvas() {
   }
   const underlay=reference?.key===variant()
   const ref=underlay ? '<image href="'+reference.url+'" opacity=".28" x="'+(w/2-500)+'" y="-800" width="1000" height="910"/>' : ''
-  const half=600/zoom
-  const box=drag?.box || [w/2-1.2*half,-200-half,2.4*half,2*half]
+  // Center zoom on the actual ink, including unusually tall or slanted samples.
+  const box=drag?.box || [w/2-600/zoom,-300-600/zoom,1200/zoom,1200/zoom]
   const rules='<path stroke="#c3c3bf" stroke-width="4" d="M-2000 0H3000 M-2000 -400H3000"/>'
   $('big').innerHTML=svg(ref+rules+body+dots,box)
+  if (!drag && mode!=='draw' && mode!=='trace') {
+    const canvas=$('big').firstChild
+    const ink=canvas.querySelector('path:nth-of-type(2)')
+    const bounds=ink.getBBox()
+    const matrix=DOMMatrix.fromMatrix(ink.transform.baseVal.consolidate().matrix)
+    const center=matrix.transformPoint(new DOMPoint(bounds.x+bounds.width/2,bounds.y+bounds.height/2))
+    const half=Math.max(600,(bounds.height*matrix.d+200)/2,(bounds.width*matrix.a+200)/2)/zoom
+    const cx=underlay?w/2:center.x, cy=underlay?-300:center.y
+    canvas.setAttribute('viewBox',[cx-half,cy-half,2*half,2*half].join(' '))
+  }
   $('big').classList.toggle('active',!!mode)
   $('strokeTools').hidden=mode!=='nodes'
   $('remove').disabled=strokes.length===1
@@ -129,10 +139,10 @@ function showCanvas() {
   $('trace').hidden=!underlay
   $('original').hidden=!project.originals?.[variant()]
   $('tip').textContent=scan ? 'Viewing the original outline. Turn off Original scan to edit.' :
-    mode==='nodes' ? 'Drag a point. With the canvas focused, use [ and ] to select a point, arrows to move it, or Shift + arrows for the stroke. Point '+(point+1)+' of '+strokes[stroke].length+'.' :
-    mode==='draw' ? 'Draw to add a stroke. Choose Trace over to replace existing strokes on the next mark.' :
+    mode==='nodes' ? 'Drag a point or Shift-drag a stroke. Use [ and ] to select a point, then arrows to move it. Hold Shift for the stroke. Point '+(point+1)+' of '+strokes[stroke].length+'.' :
+    mode==='draw' ? 'Draw to add a stroke. Undo removes the last mark.' :
     mode==='trace' ? 'Your first mark replaces this sample’s strokes. Undo restores them. The reference stays out of exports.' :
-    'Choose a sample, edit its points or draw another stroke.'
+    'Drop an SVG to replace this sample. Filled shapes import as contour strokes.'
 }
 function paint(save=true) {
   showProof()
@@ -295,7 +305,8 @@ $('big').onpointerdown=e=>{
     stroke=Number(e.target.dataset.i)
     point=Number(e.target.dataset.j)
     drag.start=pointer(e)
-    drag.before=lines()[stroke][point]
+    drag.before=lines()[stroke].slice()
+    drag.whole=e.shiftKey
   } else {
     remember()
     if (mode==='trace') project.S.points[variant()]=[]
@@ -311,7 +322,11 @@ $('big').onpointermove=e=>{
   if (mode==='nodes') {
     if (!drag.moved) remember()
     drag.moved=true
-    editable()[stroke][point]=bounded(p.map((v,i)=>drag.before[i]+v-drag.start[i]))
+    // Taper displacement to zero at adjacent handles, keeping the curve continuous.
+    editable()[stroke]=drag.before.map((v,j)=>{
+      const influence=drag.whole ? 1 : Math.max(0,1-Math.abs(j-point)/4)
+      return bounded(v.map((a,i)=>a+(p[i]-drag.start[i])*influence))
+    })
   } else {
     const line=editable()[stroke], last=line.at(-1)
     if (Math.hypot(last[0]-p[0],last[1]-p[1])<9) return
@@ -355,7 +370,8 @@ async function openFile(file) {
       local=true
       enableStrokes()
       project.S.points[target]=strokes
-      ;(project.originals??={})[target]=raw
+      project.originals??={}
+      project.originals[target]=raw
       mode='nodes'
       point=stroke=0
       refresh()
