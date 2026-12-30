@@ -1,0 +1,70 @@
+* { box-sizing:border-box }
+:root { --line:#dededc; --sub:#626260; --paper:#f7f7f5; color:#141414; font:14px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif }
+body { margin:0 }
+[hidden],p:empty { display:none!important }
+header,.row,h1 { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+header { border-bottom:1px solid var(--line); padding:15px 4vw; gap:18px }
+h1,h2 { margin:0; font-size:16px; letter-spacing:-.45px; font-weight:600 }
+h1 { font-size:21px; letter-spacing:-.9px }
+h1 span { font:32px/1 Georgia }
+.actions,.push { margin-left:auto }
+.tag,#status,output { font:12px/1.4 ui-monospace,monospace; color:var(--sub) }
+.tag { margin-left:6px }
+button,select,input,textarea { font:inherit; color:inherit; min-width:0; background:white }
+button,select,input[type=color] { border:1px solid var(--line); border-radius:7px; padding:7px 11px; min-height:35px; cursor:pointer; font-size:13px; font-weight:500 }
+button:enabled:hover,select:hover { border-color:#222 }
+button:disabled { opacity:.45; cursor:default }
+button[aria-pressed=true],.primary { background:#161616; color:white; border-color:#161616 }
+:focus-visible { outline:2px solid #111; outline-offset:3px }
+input[type=color] { width:36px; padding:4px }
+main { width:92%; max-width:1460px; margin:auto; display:grid; grid-template-columns:minmax(0,1fr) 310px; column-gap:3vw; grid-template-rows:auto 1fr }
+section,aside { padding:24px 0; min-width:0 }
+.proof { border-bottom:1px solid var(--line) }
+#proof { max-height:36vh; overflow:auto; margin:12px 0 }
+#proof svg { width:100%; display:block }
+.writing { background:var(--paper); border-radius:8px; padding:10px 14px }
+textarea { flex:1; resize:vertical; padding:2px; border:none; background:transparent; min-height:25px; line-height:1.5 }
+#big { position:relative; margin:14px 0; background:radial-gradient(#dbdbd9 .8px,transparent 1px) center/16px 16px var(--paper); border:1px solid var(--line); border-radius:10px }
+#big svg { width:100%; height:clamp(230px,30vh,380px); display:block }
+#big.active { touch-action:none; cursor:crosshair }
+#big circle { cursor:grab }
+#big.over { outline:2px dashed }
+p { color:var(--sub); font-size:13px; line-height:1.5; margin:12px 0 18px }
+#message,#warning { color:#161616; border-left:2px solid; padding-left:10px; overflow-wrap:anywhere }
+#grid { display:grid; grid-template-columns:repeat(13,minmax(0,1fr)); gap:5px; margin-top:12px }
+#grid button { padding:0; aspect-ratio:1/1.04; position:relative; min-height:40px }
+#grid svg { width:100%; height:100%; display:block }
+#grid i { position:absolute; right:4px; top:4px; height:4px; width:4px; background:currentColor; border-radius:50% }
+aside { grid-column:2; grid-row:1/3; border-left:1px solid var(--line); padding-left:26px }
+.scope { display:grid; grid-template-columns:1fr 1fr; gap:4px }
+label { display:flex; align-items:center; justify-content:space-between; margin:12px 0 3px; font-size:13px }
+select { max-width:100% }
+input[type=range] { accent-color:#151515; margin:0; height:18px; width:100%; display:block; cursor:pointer }
+#controls h2,details { border-top:1px solid var(--line); padding-top:18px; margin-top:18px }
+#controls { margin-bottom:20px }
+summary { cursor:pointer }
+#exports { position:absolute; inset:65px 4vw auto auto; margin:0; width:min(260px,92vw); padding:16px; border:1px solid var(--line); border-radius:12px; box-shadow:0 10px 40px #0001 }
+#exports b,#exports button { display:block; width:100%; text-align:left; margin:6px 0 }
+#exports b:not(:first-child) { margin-top:16px }
+#exports p { margin-bottom:0 }
+@media(max-width:1100px) {
+  #grid { grid-template-columns:repeat(auto-fit,minmax(44px,1fr)) }
+  main { grid-template-columns:minmax(0,1fr) 264px }
+  aside { padding-left:18px }
+  #status { font-size:11px }
+}
+@media(max-width:800px) {
+  main { display:block }
+  header { gap:10px }
+  #status { margin-left:auto }
+  .actions { width:100%; margin:0; gap:4px }
+  .actions button { flex:auto; padding:6px 5px }
+  #exports { top:104px }
+  aside { border-left:0; border-top:1px solid var(--line); padding-left:0 }
+  section { padding:16px 0 }
+  .proof .tag { display:none }
+  .proof button { padding:6px 8px }
+  .workspace select,.workspace button { padding-inline:6px }
+  #grid { grid-template-columns:repeat(7,minmax(0,1fr)) }
+  #big svg { height:260px }
+}

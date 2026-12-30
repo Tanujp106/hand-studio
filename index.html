@@ -1,142 +1,90 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Tanuj Hand — Studio</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f5f4ef;color:#242521;font:14px Arial,sans-serif;--b:#deded8;--a:#294cf2}header,.row,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{background:white;padding:16px 3%;border-bottom:1px solid var(--b)}strong{font-size:20px;letter-spacing:-.8px}small,.tag{font:11px monospace;letter-spacing:1px;color:#696c69;text-transform:uppercase}button,select,input{font:inherit;border:1px solid var(--b);background:white;padding:9px 12px;border-radius:7px;color:inherit;min-width:0}button,select{cursor:pointer}button:hover{border-color:var(--a)}.on{background:var(--a);color:white;border-color:var(--a)}.push{margin-left:auto}main{display:grid;grid-template-columns:minmax(0,1fr) 320px;max-width:1600px;margin:auto}aside{background:white;padding:24px;border-left:1px solid var(--b);min-height:calc(100vh - 70px)}section{padding:28px 4%}h2{font-size:16px;margin:0 0 15px}.card{background:white;border:1px solid var(--b);border-radius:14px;margin:15px 0 24px;overflow:hidden}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:5px;margin-top:12px}.grid button{padding:3px;height:65px;position:relative}.grid svg{height:100%;width:100%}.sel{background:#e9ecff;border-color:var(--a);color:var(--a)}.grid i{position:absolute;right:5px;top:2px;color:#f77431}label{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-top:16px}output{font:12px monospace;color:var(--a)}input[type=range]{width:100%;accent-color:var(--a);height:14px;margin:9px 0 0;padding:0}hr{border:none;border-top:1px solid var(--b);margin:20px 0}#big{background-color:#f9f9f6;background-image:radial-gradient(#dfdfda 1px,transparent 1px);background-size:14px 14px;border-radius:10px;margin:14px 0}#big svg{display:block;width:100%;height:196px;touch-action:none}#big circle{cursor:grab}#sample{width:100%;border:0;border-top:1px solid var(--b);border-radius:0;padding:16px;background:#fafaf8}#proof{padding:20px 10px;overflow:auto}#proof svg{display:block;width:100%}p{color:#71736f;font-size:12px;line-height:1.55}.logo{color:var(--a);font:bold italic 30px Georgia}summary{cursor:pointer;padding:14px 0}.bar button{flex:1}.bar{flex-wrap:nowrap}input[type=color]{padding:2px;width:35px;height:30px}
-@media(max-width:800px){main{display:flex;flex-direction:column}aside{border:0}section{padding:17px}.grid{grid-template-columns:repeat(7,1fr)}.grid button{height:49px}header small{display:none}}
-[hidden]{display:none!important}header{flex-wrap:wrap;gap:8px}</style>
-<header><span class=logo>✺</span><strong>Tanuj Hand</strong><small> / Studio</small><button class=push id=undo>↶ Undo</button><button id=loadfile>Open</button><input type=file hidden id=file accept=".json"><button id=linked>Save to folder</button><button id=save>Download JSON</button><button class=on id=export>Export SVG ↓</button><button id=publish hidden>Push to GitHub</button></header>
-<main><section>
-<nav><span class=tag>Live proof</span><button id=compare class=push>Original</button><button id=guide>Guides</button><input type=color id=ink value="#202532" title="Ink colour"></nav>
-<div class=card><div id=proof></div><input id=sample maxlength=160 aria-label="Preview text" value="little things, made by hand."></div>
-<nav><b>Character set</b><select class=push id=group><option>Lowercase</option><option>Numbers</option><option>Symbols</option></select></nav>
-<div class=grid id=grid></div>
-<p>Choose a character to adjust it individually. Orange dots mark local edits.</p>
-<nav><b id=title></b><button class=push id=nodes>Edit points</button><button id=single>Letter SVG ↓</button></nav>
-<div id=big></div><nav id=alts></nav>
-<p id=msg>Drag the blue points in Edit points to reshape a stroke. Save a project to keep your settings and edits.</p>
-</section><aside>
-<div class="row bar"><button id=all class=on>All letters</button><button id=local>Selected</button></div>
-<hr><h2>Pen</h2><div id=controls></div><hr>
-<div class=row><button id=reset>Reset scope</button><button id=revert>Restore scan</button></div>
-<p>Restore scan returns every character to its original ink outline. Choose a pen to apply a consistent weight. Local settings override global settings.</p>
-<details><summary>Export &amp; storage</summary><p>Export SVG saves the current proof. Letter SVG saves the selected character. Save project downloads editable JSON for this studio. Your last session stays in this browser. Uppercase input previews as lowercase. Unavailable characters appear as boxes.</p></details></aside></main>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hand Studio · Tanuj Hand</title>
+<link rel="stylesheet" href="studio.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header>
+  <h1><span aria-hidden="true">✺</span> Hand Studio</h1>
+  <span id="status" role="status"></span>
+  <div class="row actions">
+    <button id="undo">↶ Undo</button><button id="redo">↷ Redo</button>
+    <button id="loadfile">Open</button><button id="save">Save JSON</button>
+    <button id="export" class="primary" popovertarget="exports">Export ↓</button>
+  </div>
+  <div popover id="exports">
+    <b>Artwork</b>
+    <button id="proofSVG">Proof SVG</button><button id="single">Glyph SVG</button>
+    <b>Round font</b>
+    <button id="ttf">Download TTF</button><button id="woff2">Download WOFF2</button>
+    <p id="fontHint"></p><button id="publish" hidden>Push to GitHub</button>
+  </div>
+</header>
+<main>
+  <section class="proof">
+    <div class="row">
+      <h2>Live proof</h2><span class="tag" id="source"></span>
+      <button class="push" id="compare">Original scan</button>
+      <button id="guide">Guides</button><input type="color" id="ink" aria-label="Ink colour">
+    </div>
+    <div id="proof" aria-hidden="true"></div>
+    <div class="row writing">
+      <textarea id="sample" maxlength="500" rows="1" aria-label="Preview text" placeholder="Type a sentence…"></textarea>
+      <span class="tag">Aa → aa</span>
+    </div>
+    <p id="warning" role="status"></p>
+  </section>
+  <section class="workspace">
+    <div class="row">
+      <h2 id="title">Glyph</h2>
+      <select id="alts" aria-label="Handwriting sample"></select>
+      <select class="push" id="zoom" aria-label="Canvas zoom"><option value=".65">65%</option><option value="1" selected>100%</option><option value="1.5">150%</option><option value="2">200%</option></select>
+      <button id="import">Import ↑</button>
+      <input type="file" id="file" hidden accept=".json,.svg,.png,.jpg,.jpeg,.webp,.pdf">
+    </div>
+    <div id="big" tabindex="0" role="group" aria-label="Glyph canvas" aria-describedby="tip"></div>
+    <div class="row tools">
+      <button id="nodes">Edit points</button><button id="draw">Draw</button>
+      <button id="trace" hidden>Trace over</button><button id="clearRef" hidden>Hide reference</button>
+      <button id="original" hidden>Source SVG ↓</button>
+      <div class="row" id="strokeTools" hidden>
+        <select id="stroke" aria-label="Stroke"></select>
+        <button id="remove">Delete stroke</button>
+      </div>
+    </div>
+    <p id="tip"></p>
+    <p id="message" role="alert"></p>
+    <div class="row">
+      <h2>Characters</h2>
+      <select id="group" class="push" aria-label="Character set">
+        <option>Lowercase</option><option>Numbers</option><option>Symbols</option>
+      </select>
+    </div>
+    <div id="grid"></div>
+    <p>Dots mark overrides. Drop a project, SVG, photo or PDF onto the canvas.</p>
+  </section>
+  <aside>
+    <div class="row scope"><button id="all">All glyphs</button><button id="local">Selected</button></div>
+    <div id="controls"></div>
+    <div class="row">
+      <button id="reset">Reset scope</button><button id="inherit">Use global</button>
+      <button id="restore">Reset project</button>
+    </div>
+    <p id="scopeHint"></p>
+    <details><summary>Files &amp; shortcuts</summary>
+      <p>Open JSON or drop an SVG to replace the selected sample’s strokes. Photos and PDF page one are temporary tracing guides. Save JSON to keep the strokes. Use ⌘ / Ctrl + S to save to a folder, Z to undo and Shift + Z to redo.</p>
+      <button id="linked">Save to folder</button>
+    </details>
+  </aside>
+</main>
+<script>/*CONFIG*/</script>
 <script src="glyphs.js"></script>
-<script>
-const $=id=>document.getElementById(id),keys=Object.keys(D),alpha=keys.filter(c=>/[a-z]/.test(c))
-let init=()=>({"global": {"pen": "Round", "weight": 70, "smooth": 100, "uniform": 40, "width": 81, "height": 96, "up": 107, "down": 51, "slant": 2, "base": -11, "gap": -19}, "letters": {}, "points": {}, "alts": {}}),S=init(),ch='a',local=false,orig=false,guides=false,edit=false,hist=[]
-try{S=JSON.parse(localStorage.handStudio1)||S}catch{}
-function remember(){hist.push(JSON.stringify(S));if(hist.length>80)hist.shift()}
-const settings=c=>({...S.global,...S.letters[c]})
-function glyph(c,raw=orig){
- if(c==' ')return [320+S.global.gap,'']
- if(!D[c])return [480,'<rect x="60" y="-420" width="360" height="420" stroke="red" fill="none" stroke-width="20"/>']
- let n=S.alts[c]||0,[w,L,d]=D[c][n],s=settings(c)
- if(raw)return [w,'<path transform="translate(0 -850)" fill-rule="evenodd" d="'+d+'"/>']
- let x=s.width/100*(1+(/[a-z]/.test(c)?s.uniform/100*(490/w-1):0)),y=s.height/100,k=Math.tan(s.slant*Math.PI/180),u=w*x+s.gap
- let map=([a,b])=>{let h=y*(b>0?b*s.down/100:b< -400?-400+(b+400)*s.up/100:b);return [a*x-h*k,h-s.base]}
- let arr=S.points[c+n]||L
- if(s.pen=='Scan')return [u,'<path transform="matrix('+[x,0,-k*y,y,0,-850*y-s.base].join(' ')+')" fill-rule="evenodd" d="'+d+'"/>']
- let cap=s.pen=='Square'?'square':'round',f=s.smooth/100,A=s.pen=='Chisel'?0.53:1
- let path='',dots=''
- arr.forEach((line,i)=>{
- let p=line.map(map)
- for(let r=0;r<4;r++)p=p.map((v,j)=>j&&j<p.length-1?v.map((a,l)=>a*(1-f*.72)+.36*f*(p[j-1][l]+p[j+1][l])):v)
- p=p.map(([a,b])=>[Math.round(a),Math.round(b/A)])
- path+='M'+p.join(' L')+(p.length==1?'l1 0':'')
- if(edit&&ch==c)line.forEach((v,j)=>{if(j%4&&j!=line.length-1)return;let [a,b]=map(v);dots+='<circle data-i="'+i+'" data-j="'+j+'" cx="'+a+'" cy="'+b+'" r="13" fill="#3156ff" stroke="white" stroke-width="4"/>'})
- })
- return [u,'<path transform="scale(1 '+A+')" stroke="currentColor" fill="none" stroke-width="'+s.weight+'" stroke-linecap="'+cap+'" stroke-linejoin="round" d="'+path+'"/>',dots]
-}
-function svg(body,box){return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+box+'" color="'+$('ink').value+'" fill="currentColor">'+body+'</svg>'}
-function proof(clean=false){
- let x=180,y=940,body='',limit=6900
- for(let word of $('sample').value.toLowerCase().split(' ')){
- let chars=Array.from(word,g=>glyph(g))
- if(x>180&&x+chars.reduce((n,g)=>n+g[0],0)>limit){y+=1360;x=180}
- for(let [w,b] of chars){if(x+w>limit){y+=1360;x=180}body+='<g transform="translate('+x+' '+y+')">'+b+'</g>';x+=w}
- x+=glyph(' ')[0]}
- let lines=''
- if(guides&&!clean)for(let j=940;j<=y;j+=1360)for(let b of [0,-400,-650])lines+='<path stroke="#b4c6fa" stroke-width="5" d="M0 '+(j+b)+'h7150"/>'
- return svg(lines+body,'0 0 7150 '+(y+520))
-}
-function draw(){
- $('proof').innerHTML=proof()
- let [w,b,d]=glyph(ch),box=[w/2-940,-990,1880,1540].join(' ')
- $('big').innerHTML=svg('<path stroke="#a8b7f7" stroke-width="5" d="M-1000 0H2000 M-1000 -400H2000"/>'+b+(d||''),box)
- $('grid').innerHTML=keys.filter(c=>(/[a-z]/.test(c)?0:/\d/.test(c)?1:2)==$('group').selectedIndex).map(c=>{let [w,b]=glyph(c);return '<button title="U+'+c.codePointAt(0).toString(16)+'" data-key="'+keys.indexOf(c)+'" class="'+(c==ch?'sel':'')+'">'+svg(b,[w/2-620,-895,1240,1380].join(' '))+(S.letters[c]||S.alts[c]||Object.keys(S.points).some(k=>k[0]==c)?'<i>•</i>':'')+'</button>'}).join('')
- $('title').textContent='Character  /  '+ch;$('local').textContent='Only '+ch
- $('alts').innerHTML=D[ch].length>1?D[ch].map((_,i)=>'<button data-n="'+i+'" class="'+((S.alts[ch]||0)==i?'sel':'')+'">Sample '+(i+1)+'</button>').join(''):''
- for(let [id,v] of Object.entries({all:!local,local,compare:orig,guide:guides,nodes:edit}))$(id).classList.toggle('on',v)
- $('undo').disabled=!hist.length
- try{localStorage.handStudio1=JSON.stringify(S)}catch{}
-}
-function set(k,v){orig=false;let t=local?(S.letters[ch]??={}):S.global;t[k]=v;draw()}
-function refresh(){
- let s=local?settings(ch):S.global
- $('controls').innerHTML='<label>Brush<select id=pen>'+['Round','Square','Chisel','Scan'].map(p=>'<option '+(s.pen==p?'selected':'')+'>'+p+'</option>').join('')+'</select></label>'
- $('pen').onchange=e=>{remember();set('pen',e.target.value);refresh()}
- for(let [k,name,min,max,unit] of [['weight','Stroke thickness',20,150,''],['smooth','Smoothing',0,100,'%'],['uniform','Equalize widths',0,100,'%'],['width','Letter width',55,155,'%'],['height','Height',65,135,'%'],['up','Tall strokes',40,160,'%'],['down','Tail length',30,170,'%'],['slant','Slant',-20,25,'°'],['base','Baseline',-130,130,''],['gap','Spacing',-45,160,'']]){
- let el=document.createElement('div')
- el.innerHTML=(k=='uniform'?'<hr><h2>Proportions</h2>':'')+'<label for="'+k+'">'+name+'<output>'+s[k]+unit+'</output></label><input type=range id="'+k+'" min="'+min+'" max="'+max+'" value="'+s[k]+'">'
- $('controls').append(el)
- let a=$(k);a.disabled=s.pen=='Scan'&&['weight','smooth','up','down'].includes(k)
- a.onpointerdown=remember;a.onkeydown=remember;a.oninput=()=>{el.querySelector('output').textContent=a.value+unit;set(k,+a.value)}
- }
- draw()
-}
-$('grid').onclick=e=>{let t=e.target.closest('button');if(t){ch=keys[t.dataset.key];local=true;refresh()}}
-$('alts').onclick=e=>{if(e.target.dataset.n){remember();S.alts[ch]=+e.target.dataset.n;refresh()}}
-$('all').onclick=()=>{local=false;refresh()};$('local').onclick=()=>{local=true;refresh()}
-$('group').onchange=()=>{ch=['a','0','.'][$('group').selectedIndex];refresh()}
-$('guide').onclick=()=>{guides=!guides;draw()};$('compare').onclick=()=>{orig=!orig;edit=false;draw()}
-$('nodes').onclick=()=>{edit=!edit;orig=false;if(edit&&settings(ch).pen=='Scan'){local=true;remember();set('pen','Round')}refresh()}
-$('undo').onclick=()=>{if(hist.length){S=JSON.parse(hist.pop());orig=false;refresh()}}
-$('reset').onclick=()=>{remember();if(local){delete S.letters[ch];delete S.alts[ch];for(let k in S.points)if(k[0]==ch)delete S.points[k]}else S.global=init().global;orig=false;refresh()}
-$('revert').onclick=()=>{remember();S=init();S.global.pen='Scan';S.global.uniform=0;local=orig=edit=false;refresh()}
-$('sample').oninput=draw;$('ink').oninput=draw
-let drag
-$('big').onpointerdown=e=>{
- let t=e.target;if(t.tagName!='circle')return
- remember();let n=S.alts[ch]||0,L=S.points[ch+n]??=structuredClone(D[ch][n][1]),p=L[t.dataset.i][t.dataset.j],s=settings(ch)
- drag={p,a:p[0],b:p[1],x:e.clientX,y:e.clientY,m:t.ownerSVGElement.getScreenCTM().a,s,w:D[ch][n][0]}
- $('big').setPointerCapture(e.pointerId)
-}
-$('big').onpointermove=e=>{
- if(!drag)return
- let {p,a,b,x,y,m,s,w}=drag,dy=(e.clientY-y)/m
- p[0]=a+((e.clientX-x)/m+dy*Math.tan(s.slant*Math.PI/180))/(s.width/100*(1+(/[a-z]/.test(ch)?s.uniform/100*(490/w-1):0)))
- p[1]=b+dy/(s.height/100*(b>0?s.down/100:b< -400?s.up/100:1));draw()
-}
-$('big').onpointerup=$('big').onpointercancel=()=>drag=null
-function download(name,data,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
-$('export').onclick=()=>download('Tanuj-Proof.svg',proof(true),'image/svg+xml')
-$('single').onclick=()=>{let [w,b]=glyph(ch);download('Glyph-'+ch.codePointAt(0)+'.svg',svg(b,[-750,-1680,w+1500,2800].join(' ')),'image/svg+xml')}
-$('save').onclick=()=>download('Tanuj-Hand.json',JSON.stringify({studio:1,S,text:$('sample').value,ink:$('ink').value}),'application/json')
-$('loadfile').onclick=()=>$('file').click()
-$('file').onchange=async e=>{try{let a=JSON.parse(await e.target.files[0].text());if(a.studio!==1||!a.S.global||!a.S.letters||!a.S.points||!a.S.alts)throw Error()
- function check(v){if(typeof v=='number'&&Number.isFinite(v))return;if(['Round','Square','Chisel','Scan'].includes(v))return;if(v&&typeof v=='object')return Object.values(v).forEach(check);throw Error()}
- check(a.S);remember();projectFile=null;S=a.S;orig=false;$('sample').value=a.text;$('ink').value=a.ink;refresh()}catch{alert('Choose a saved Tanuj Hand project.')}e.target.value=''}
-/*INITIAL_PROJECT*/
-refresh()
-$('publish').onclick=async e=>{
- if(!confirm('Publish this project, including preview text, and rebuilt fonts to Tanujp106/tanuj-hand on public main?'))return
- const btn=e.currentTarget
- btn.disabled=true
- try{
- const res=await fetch('/publish',{method:'POST',headers:{'X-Studio':'PUSH_TOKEN','Content-Type':'application/json'},body:JSON.stringify({studio:1,S,text:$('sample').value,ink:$('ink').value})})
- alert(await res.text())
- }catch{alert('Studio server unavailable. Download JSON to keep a copy.')}finally{btn.disabled=false}
-}
-let projectFile
-$('linked').onclick=async()=>{
- if(!window.showSaveFilePicker)return $('save').click()
- try{
- projectFile??=await showSaveFilePicker({suggestedName:'Tanuj-Hand.json',types:[{description:'Project',accept:{'application/json':['.json']}}]})
- const out=await projectFile.createWritable()
- await out.write(JSON.stringify({studio:1,S,text:$('sample').value,ink:$('ink').value}))
- await out.close()
- $('linked').textContent='Saved ✓'
- setTimeout(()=>$('linked').textContent='Save to folder',1500)
- }catch(e){projectFile=null;if(e.name!=='AbortError')alert('Save failed. Download JSON to keep a copy.')}
-}
-document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();$('linked').click()}})
-</script>
+<script src="model.js"></script>
+<script src="imports.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>
